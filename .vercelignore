@@ -1,0 +1,12 @@
+.env
+.env.*
+.dev.vars*
+*.private.json
+**/*.private.json
+private/
+sites/
+tests/
+drizzle/
+db/
+outputs/
+.sites-runtime/
