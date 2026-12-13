@@ -1,0 +1,3 @@
+# Architecture and maintenance
+
+Vercel hosts the root Vite React application and API bridge. Sites hosts the Cloudflare Worker and D1 database; it has platform-specific authentication and build configuration. Root and Sites currently duplicate many modules. Do not delete Sites copies without verifying its independent build and packaging contract. Extract pure report calculations and validation into small modules with regression tests before extracting UI components. Preserve public API contracts and database migrations. Prioritize TeacherDatabaseView, ReportTable and RekapitulasiTable. Compare both deployments using synthetic fixtures, including teacher, homeroom and administrator access. Keep the platform-specific Google and ChatGPT authentication adapters separate.

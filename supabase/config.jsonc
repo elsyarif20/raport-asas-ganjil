@@ -1,0 +1,7 @@
+{
+  "functions": {
+    "raport-owner-vault": {
+      "verify_jwt": false
+    }
+  }
+}
