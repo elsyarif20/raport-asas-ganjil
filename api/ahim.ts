@@ -1,11 +1,20 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { validProxyKey } from '../server/proxyClient.js';
+import { signProxyRequest, validProxyKey } from '../server/proxyClient.js';
 
+const LEGACY_BACKEND_ORIGIN = 'https://raport-pondok.abumumtaz.chatgpt.site';
 const privateHeaders = {
   'Cache-Control': 'private, no-store',
   'Referrer-Policy': 'no-referrer',
   'X-Content-Type-Options': 'nosniff',
   'Content-Type': 'application/json; charset=utf-8'
+};
+
+type BridgeStatus = 'not_configured' | 'verified' | 'signature_rejected' | 'unavailable' | 'unreachable';
+export type LegacyBridgeCheck = {
+  configured: boolean;
+  verified: boolean;
+  status: BridgeStatus;
+  httpStatus: number | null;
 };
 
 function json(value: unknown, status = 200) {
@@ -37,6 +46,59 @@ export function verifyAhimAdapterRequest(request: Request, secret: unknown, now 
   return safeHexEqual(expected, signature);
 }
 
+/**
+ * Perform a signed, metadata-only health check against the legacy Sites worker.
+ * A syntactically valid key is not enough: the legacy runtime must verify the same HMAC.
+ */
+export async function checkLegacyDataBridge(
+  secret: unknown,
+  fetcher: typeof fetch = fetch
+): Promise<LegacyBridgeCheck> {
+  if (!validProxyKey(secret)) {
+    return { configured: false, verified: false, status: 'not_configured', httpStatus: null };
+  }
+
+  const target = new URL('/api/bridge-health', LEGACY_BACKEND_ORIGIN);
+  const timestamp = String(Date.now());
+  const ip = 'unknown';
+
+  try {
+    const signature = await signProxyRequest('GET', target.href, timestamp, ip, secret);
+    const response = await fetcher(target, {
+      method: 'GET',
+      headers: {
+        Accept: 'application/json',
+        'x-raport-proxy-time': timestamp,
+        'x-raport-proxy-ip': ip,
+        'x-raport-proxy-signature': signature
+      },
+      redirect: 'error',
+      signal: AbortSignal.timeout(7000)
+    });
+
+    let payload: unknown;
+    try {
+      payload = await response.json();
+    } catch {
+      return { configured: true, verified: false, status: 'unavailable', httpStatus: response.status };
+    }
+
+    const health = payload as { ok?: unknown; protocol?: unknown } | null;
+    if (response.ok && health?.ok === true && health.protocol === 1) {
+      return { configured: true, verified: true, status: 'verified', httpStatus: response.status };
+    }
+
+    return {
+      configured: true,
+      verified: false,
+      status: response.status === 403 ? 'signature_rejected' : 'unavailable',
+      httpStatus: response.status
+    };
+  } catch {
+    return { configured: true, verified: false, status: 'unreachable', httpStatus: null };
+  }
+}
+
 async function handler(request: Request): Promise<Response> {
   if (request.method !== 'GET') return json({ error: 'Method not allowed.' }, 405);
 
@@ -50,7 +112,7 @@ async function handler(request: Request): Promise<Response> {
     return json({ error: 'Unauthorized.' }, 401);
   }
 
-  const dataBridgeConfigured = validProxyKey(process.env.RAPORT_PROXY_KEY);
+  const bridge = await checkLegacyDataBridge(process.env.RAPORT_PROXY_KEY);
   const ownerAuthConfigured = Boolean(
     process.env.RAPORT_OWNER_VAULT_URL &&
     process.env.RAPORT_OWNER_PRIVATE_KEY &&
@@ -60,12 +122,15 @@ async function handler(request: Request): Promise<Response> {
   return json({
     service: 'Raport Integrasi 2026',
     adapter: 'ahim-v1',
-    status: dataBridgeConfigured ? 'ready' : 'partial',
+    status: bridge.verified ? 'ready' : 'partial',
     checkedAt: new Date().toISOString(),
     authentication: 'verified',
     capabilities: ['status'],
     backend: {
-      dataBridgeConfigured,
+      dataBridgeConfigured: bridge.configured,
+      dataBridgeVerified: bridge.verified,
+      bridgeStatus: bridge.status,
+      bridgeHttpStatus: bridge.httpStatus,
       ownerAuthConfigured
     },
     dataAccess: 'No student identities, PINs, grades, or report contents are exposed by this endpoint.'
