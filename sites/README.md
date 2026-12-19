@@ -20,22 +20,28 @@ Data santri, nilai, peran akun, dan sesi produksi tersimpan di Cloudflare D1. Re
 
 Perubahan nilai memakai pemeriksaan versi dan transaksi atomik untuk mencegah konflik antar pengguna. Pengaturan kop dan desain tetap tersimpan per browser.
 
+## Integrasi AHIM
+
+Sites Worker menyediakan endpoint metadata **GET /api/bridge-health**. Endpoint ini hanya memverifikasi tanda tangan HMAC dan mengembalikan status protokol; tidak mengirim data siswa, PIN, nilai, atau isi rapor.
+
+Untuk mengaktifkan koneksi server-ke-server dari Vercel Raport ke Sites, tambahkan secret runtime **RAPORT_PROXY_KEY** dengan nilai 64 karakter heksadesimal pada pengaturan runtime Sites. Nilai yang sama harus disimpan sebagai environment variable **RAPORT_PROXY_KEY** bertipe sensitive di proyek Vercel **raport-asas-ganjil**. Jangan membuat dua nilai berbeda, jangan menaruhnya di Git, frontend, atau percakapan. Bila belum pernah dibuat, buat satu nilai acak lalu masukkan nilai identik pada kedua runtime.
+
 ## Pengembangan
 
 Jalankan dari folder ini:
 
-```sh
+~~~sh
 cd sites
 npm ci
 npm run typecheck
 npm test
 npm run build
-```
+~~~
 
-Node.js 24 dianjurkan; minimum 22.13. Build menghasilkan Worker pada `dist/server/index.js` dan frontend pada `dist/client/`. `npm run dev` menjalankan Vite dan Worker lokal. Identitas ChatGPT harus diverifikasi platform; tidak ada bypass login pengembangan.
+Node.js 24 dianjurkan; minimum 22.13. Build menghasilkan Worker pada **dist/server/index.js** dan frontend pada **dist/client/**. **npm run dev** menjalankan Vite dan Worker lokal. Identitas ChatGPT harus diverifikasi platform; tidak ada bypass login pengembangan.
 
-Manifest Sites berada di `.openai/hosting.json`. Schema dan migrasi D1 tersedia di `db/` dan `drizzle/`. Terapkan migrasi yang belum berjalan saat publikasi. Jangan menghapus atau mengimpor ulang tabel data produksi.
+Manifest Sites berada di **.openai/hosting.json**. Schema dan migrasi D1 tersedia di **db/** dan **drizzle/**. Terapkan migrasi yang belum berjalan saat publikasi. Jangan menghapus atau mengimpor ulang tabel data produksi.
 
-Runtime membutuhkan secret **RAPORT_PIN_BULK_KEY** berupa 64 karakter heksadesimal untuk penanda keunikan PIN dan enkripsi hasil massal. Nilainya dikelola melalui pengaturan runtime Sites, tidak ditaruh dalam Git atau variabel berawalan `VITE_`. Pertahankan key yang sudah digunakan. Secret opsional `RAPORT_IMPORT_TOKEN` hanya dipakai untuk endpoint pemeliharaan impor, bukan login pengguna.
+Runtime membutuhkan secret **RAPORT_PIN_BULK_KEY** berupa 64 karakter heksadesimal untuk penanda keunikan PIN dan enkripsi hasil massal. Nilainya dikelola melalui pengaturan runtime Sites, tidak ditaruh dalam Git atau variabel berawalan **VITE_**. Pertahankan key yang sudah digunakan. Secret opsional **RAPORT_IMPORT_TOKEN** hanya dipakai untuk endpoint pemeliharaan impor, bukan login pengguna.
 
-Pengujian API memakai data sintetis. Pengujian arsip asli bersifat opsional jika fixture privat tidak tersedia. Kode Sites ini tidak menggunakan backend Neon atau endpoint `api/raport.ts` di root repositori. Mengunggah folder ini ke GitHub tidak menyalin database atau mengubah deployment Vercel.
+Pengujian API memakai data sintetis. Pengujian arsip asli bersifat opsional jika fixture privat tidak tersedia. Kode Sites ini tidak menggunakan backend Neon atau endpoint **api/raport.ts** di root repositori. Mengunggah folder ini ke GitHub tidak menyalin database atau mengubah deployment Vercel.
