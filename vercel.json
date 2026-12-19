@@ -36,6 +36,9 @@
     },
     "api/owner.ts": {
       "maxDuration": 60
+    },
+    "api/ahim.ts": {
+      "maxDuration": 10
     }
   },
   "rewrites": [
