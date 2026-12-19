@@ -21,6 +21,20 @@ Password memakai PBKDF2 SHA-256, salt acak per akun, dan 210.000 iterasi. Sepulu
 
 Sesudah password pemilik diverifikasi, server menukar identitas pemilik melalui RPC HMAC layanan data yang telah ada. Field email di protokol lama hanya merupakan ID kompatibilitas akun lama, terpisah dari email kontak dan tanpa verifikasi/provider email. Token layanan data hanya berada di dalam cookie pemilik terenkripsi. Browser tidak dapat menyerahkan cookie Google mentah untuk mendapatkan akses pemilik.
 
+## AHIM MCP adapter
+
+The protected server-to-server endpoint is:
+
+`GET /api/ahim?action=status`
+
+It accepts only a fresh HMAC-SHA256 signature in `x-ahim-timestamp` and `x-ahim-signature`. Vercel Deployment Protection remains enabled; trusted callers must also provide the Vercel automation bypass header. The adapter returns service metadata and whether the legacy data bridge and owner-auth configuration are present. It never returns student identities, PINs, grades, or report contents.
+
+Required server-only variable on this Vercel project:
+
+- `AHIM_MCP_ADAPTER_SECRET` — 64-character hexadecimal HMAC key. The same value must be configured as `RAPORT_ADAPTER_SECRET` on the AHIM MCP server.
+
+A status of `partial` means the adapter authenticated but the existing legacy data bridge is not configured. Do not invent or rotate `RAPORT_PROXY_KEY` on only one side; it must match the trusted Sites data-service runtime.
+
 ## Pengembangan
 
 Gunakan Node.js 24:
